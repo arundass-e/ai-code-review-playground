@@ -1,8 +1,19 @@
-import { initTRPC } from '@trpc/server';
+import { initTRPC, TRPCError } from '@trpc/server';
+import superjson from 'superjson';
+import type { Context } from './context';
 
-const t = initTRPC.create();
+const t = initTRPC.context<Context>().create({
+  transformer: superjson,
+});
+
+const isAuthed = t.middleware(({ ctx, next }) => {
+  if (!ctx.session || !ctx.session.user) {
+    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  }
+  return next();
+});
 
 export const router = t.router;
 export const publicProcedure = t.procedure;
-export const middleware = t.middleware;
+export const protectedProcedure = t.procedure.use(isAuthed);
 export const mergeRouters = t.mergeRouters;

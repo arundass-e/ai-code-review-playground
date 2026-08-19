@@ -1,21 +1,20 @@
 import { z } from 'zod';
-import { router, publicProcedure } from '../trpc';
+import { router, protectedProcedure } from '../trpc';
 import { generateReview } from '../../lib/openai';
 
 export const reviewRouter = router({
-  create: publicProcedure
+  create: protectedProcedure
     .input(z.object({ input: z.string() }))
     .mutation(async ({ input, ctx }) => {
-      // ctx is any because trpc.ts doesn't provide typed context here; reference prisma directly
-      const { input: text } = input;
+      const text = input.input;
       const result = await generateReview(text);
 
       try {
-        const email = (ctx as any).session?.user?.email;
+        const email = ctx.session?.user?.email;
         if (email) {
-          const user = await (ctx as any).prisma.user.findUnique({ where: { email } });
+          const user = await ctx.prisma.user.findUnique({ where: { email } });
           if (user) {
-            await (ctx as any).prisma.review.create({ data: { userId: user.id, input: text, result } });
+            await ctx.prisma.review.create({ data: { userId: user.id, input: text, result } });
           }
         }
       } catch (e) {
